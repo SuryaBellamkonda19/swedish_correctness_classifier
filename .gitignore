@@ -3,16 +3,33 @@ svr.joblib
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
 
 # Virtual environment
 .venv/
+venv/
+env/
 
-# Model files
-models/
+# Model artifacts
 *.joblib
 *.pt
 *.pth
+models/
 
-# Cache
-.cache/
+# Cached embeddings
+data/*embeddings*
+*.npz
+
+# Generated predictions
+scores.jsonl
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
