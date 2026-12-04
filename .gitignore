@@ -1,2 +1,18 @@
 scores.jsonl
 svr.joblib
+
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+.venv/
+
+# Model files
+models/
+*.joblib
+*.pt
+*.pth
+
+# Cache
+.cache/
