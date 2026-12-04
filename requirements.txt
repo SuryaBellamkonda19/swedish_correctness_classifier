@@ -1,0 +1,6 @@
+numpy==2.5.5
+scikit-learn==1.9.1
+joblib==1.6.0
+torch==2.15.0+cpu
+transformers==5.25.1
+huggingface_hub==2.5.0

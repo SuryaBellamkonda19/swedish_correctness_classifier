@@ -1,92 +1,99 @@
-# Swedish Grammaticality Scoring: Master's Thesis Assignment
+---
+language:
+  - sv
+tags:
+  - Swedish
+  - NLP
+  - grammatical-correctness
+  - ModernBERT
+  - SVR
+  - text-scoring
+pipeline_tag: text-classification
+---
 
-## Task
+# Swedish Grammatical Correctness Classifier
 
-Build a model that grades the grammatical correctness of Swedish text. Given a text, it should output a single score between 0 and 1, where well-written Swedish scores higher than poorly written Swedish.
+## Overview
 
-You choose the approach: encoders, decoders, encoder-decoders, fine-tuning, prompting, feature extraction, or something else entirely. You also choose your training data. You can use existing datasets, generate your own, or combine both.
+This project implements a machine learning model that estimates the grammatical correctness of Swedish sentences.
 
-## Examples
+The model produces a continuous score between 0 and 1, where higher values indicate greater estimated grammatical correctness.
 
-| Input | Expected score |
-|---|---|
-| I norröna tid fanns det svält i Oslo och många människor dog inte hade fisk tillgång från England, medan man hoppades att det skulle komma hem när fisken återvände den nästa. Norge fick inte några ny fiskelever som kunde vara framme. | ~0.3 |
-| Kommunen har beslutat att bygga en ny förskola i stadsdelen, och arbetet beräknas vara klart till hösten nästa år. | ~0.98 |
+## Model Architecture
 
-## Constraints
+The model uses a two-stage architecture:
 
-- The model must have fewer than 1.3B parameters and be published in Hugging Face format on the Hugging Face Hub.
-- Your code must be on GitHub, and your training data must be published on the Hugging Face Hub.
-- Your results must be reproducible. Set all random seeds, pin your dependency versions, and document how to reproduce training from scratch.
+1. **Text Encoder:** AI Sweden's ModernBERT-large generates contextual sentence embeddings.
+2. **Regression Model:** StandardScaler followed by Support Vector Regression (SVR) with an RBF kernel predicts the correctness score.
 
-## Evaluation
+The final SVR model was trained using 478 training examples and 1024-dimensional sentence embeddings.
 
-Submissions are evaluated on:
+Base encoder: [AI-Sweden-Models/ModernBERT-large](https://huggingface.co/AI-Sweden-Models/ModernBERT-large)
 
-- **Performance** on our held-out test set, which is not shared.
-- **Speed**, measured in graded samples per minute. All submissions are run with the same setup on our hardware.
-- **Code quality**, meaning readability, structure, and how easy the code is to run.
+## Training and Experiments
 
-## Submission
+- Training examples: 478
+- Validation strategy: 5-fold GroupKFold
+- Embedding dimension: 1024
+- Regressor: SVR with RBF kernel
+- SVR C: 1.0
+- SVR gamma: scale
+- Feature scaling: StandardScaler
 
-Send us:
+## Evaluation Results
 
-1. A link to your GitHub repository.
-2. Your Hugging Face model ID.
-3. Your Hugging Face dataset ID(s).
-4. A short paper describing your work (see below).
+Evaluation was performed on 120 test examples.
 
-Your repository must include a `predict.py` that we can run like this:
+| Metric | Result |
+|---|---:|
+| Spearman correlation | 0.528 |
+| ROC-AUC | 0.783 |
+| Execution time | 38.8 seconds |
+| Throughput | 186 samples/minute |
 
-```bash
-python predict.py --input test.jsonl --output scores.jsonl
+Execution time includes model loading and prediction on the evaluation machine. Throughput is hardware-dependent.
+
+## Files
+
+- `svr_final.joblib`: Trained scikit-learn regression pipeline.
+- `predict.py`: JSONL inference script.
+- `requirements.txt`: Python dependencies.
+
+## Inference
+
+The model requires the ModernBERT-large encoder to generate embeddings before applying the trained SVR pipeline.
+
+Example input:
+
+```json
+{"id": 1, "text": "Jag tycker om att läsa böcker."}
 ```
 
-- Each line of `test.jsonl` is `{"id": ..., "text": "..."}`.
-- Each line of `scores.jsonl` must be `{"id": ..., "score": <float between 0 and 1>}`.
+Expected output:
 
-You can check that your `predict.py` works with our setup by running `evaluate.py` from the starter code (see below).
-
-## Paper
-
-Write a short paper of about 2 pages, excluding references. A sentence or two per point is often enough. It should cover:
-
-- **Approach:** what you built and why you chose it over the alternatives.
-- **Data:** where your training data comes from, how you created or cleaned it, and how you labeled it.
-- **Experiments:** what you tried, including what didn't work, and how you evaluated it.
-- **Results:** your performance numbers and speed, with the hardware you measured on.
-- **Limitations:** the kinds of errors your model misses or misjudges, with examples.
-
-## Starter code (optional)
-
-This repository contains a simple baseline. You are free to use it, change it, or ignore it.
-
-**Data.** 598 toy examples covering a range of topics and lengths, split 80/20 into training and test sets. Most poor examples are a copy of a good example with one to three errors added, and both copies are always in the same split. It shows the format but is far too small to be useful as training data on its own.
-
-- [`data/train.jsonl`](data/train.jsonl) has 478 examples. Each has an `id`, a `text`, a `score` between 0 and 1, a `label` (`good` or `poor`), an `error` field describing the mistakes in poor examples, and a `group` ID that a good example shares with its corrupted copy.
-- [`data/test.jsonl`](data/test.jsonl) has 120 examples with only `id` and `text`, the same format as our hidden test set.
-- [`data/test_labels.jsonl`](data/test_labels.jsonl) has the `score` and `label` for each test `id`.
-
-**Scripts.**
-
-- [`train.py`](train.py) runs each training text through [AI-Sweden-Models/ModernBERT-large](https://huggingface.co/AI-Sweden-Models/ModernBERT-large) and averages the token vectors into one vector per text. A support vector regressor learns to predict the score from these vectors and is saved as `svr.joblib`.
-- [`predict.py`](predict.py) follows the required submission interface: it reads texts, embeds them the same way, and writes one score between 0 and 1 per text.
-- [`evaluate.py`](evaluate.py) runs `predict.py` the same way we will run yours. It times the whole run, including model loading, checks the output format, and prints Spearman correlation, ROC-AUC and samples per minute as a Markdown table. Use `--repo path/to/your/repo` to evaluate a different `predict.py`.
-
-To run them:
-
-```bash
-pip install torch "transformers>=4.48" scikit-learn
-python train.py
-python evaluate.py
+```json
+{"id": 1, "score": 0.92}
 ```
 
-The first run downloads the model (about 1.6 GB). After that, each script runs on a CPU in under a minute.
+Run:
 
-### Baseline results
+```bash
+python predict.py --input data/test.jsonl --output scores.jsonl
+```
 
-Results from `evaluate.py` on `data/test.jsonl`, run on a laptop CPU:
+Scores are clipped to the range [0, 1].
 
-| Spearman | ROC-AUC | Time (s) | Samples/min |
-|---|---|---|---|
-| 0.528 | 0.783 | 10.1 | 714 |
+## Limitations
+
+- The training dataset is relatively small.
+- Performance may vary across sentence types, writing styles, and domains.
+- The model estimates grammatical correctness and should not be treated as a complete linguistic analysis system.
+- Evaluation results depend on the evaluation hardware.
+
+## Intended Use
+
+This model is intended for research and experimentation involving Swedish grammatical correctness assessment and NLP.
+
+## License
+
+No license has been declared yet. Please check the licensing and redistribution permissions of the underlying encoder and training data before assigning one.
